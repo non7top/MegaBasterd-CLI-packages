@@ -21,5 +21,5 @@ jobs:
 
       - name: Compile-check and run script tests
         run: |
-          python3 -m py_compile scripts/inject_provenance.py scripts/check_provenance.py scripts/package_release.py tests/test_scripts.py
+          python3 -m py_compile scripts/apply_patches.py scripts/inject_provenance.py scripts/check_provenance.py scripts/package_release.py tests/test_scripts.py
           python3 -I -m unittest discover -s tests -v
