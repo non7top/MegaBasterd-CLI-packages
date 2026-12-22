@@ -148,6 +148,13 @@ class ApplyPatchesTest(unittest.TestCase):
             self.assertEqual([p.name for p in applied], ["0001-update.patch"])
             self.assertEqual(target.read_text(encoding="utf-8"), "after\n")
 
+    def test_repo_patches_use_lf_and_gitattributes_keeps_eol_lf(self) -> None:
+        repo_root = Path(__file__).resolve().parent.parent
+        attrs = (repo_root / ".gitattributes").read_text(encoding="utf-8")
+        self.assertIn("*.patch text eol=lf", attrs)
+        for patch in (repo_root / "patches").rglob("*.patch"):
+            self.assertNotIn(b"\r\n", patch.read_bytes(), f"{patch} must use LF line endings")
+
 
 if __name__ == "__main__":
     unittest.main()
