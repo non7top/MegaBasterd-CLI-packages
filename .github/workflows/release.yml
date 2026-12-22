@@ -27,9 +27,14 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.decide.outputs.build }}
+      upstream_tag: ${{ steps.decide.outputs.upstream_tag }}
       tag: ${{ steps.decide.outputs.tag }}
       version: ${{ steps.decide.outputs.version }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Check upstream release
         id: decide
         env:
@@ -42,29 +47,32 @@ jobs:
               echo "::error::Tag '$INPUT_TAG' must match vX.Y.Z"
               exit 1
             fi
-            TAG=$(gh api "repos/KiaroSama/MegaBasterd-CLI/releases/tags/${INPUT_TAG}" \
+            UPSTREAM_TAG=$(gh api "repos/KiaroSama/MegaBasterd-CLI/releases/tags/${INPUT_TAG}" \
               --jq 'select(.draft == false and .prerelease == false) | .tag_name')
-            if [ -z "$TAG" ]; then
+            if [ -z "$UPSTREAM_TAG" ]; then
               echo "::error::No published non-prerelease upstream release for $INPUT_TAG"
               exit 1
             fi
-            printf 'build=true\ntag=%s\nversion=%s\n' "$TAG" "${TAG#v}" >> "$GITHUB_OUTPUT"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            python3 -I scripts/apply_patches.py resolve patches "$UPSTREAM_TAG" --github-output "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          TAG=$(gh api "repos/KiaroSama/MegaBasterd-CLI/releases?per_page=20" \
+          UPSTREAM_TAG=$(gh api "repos/KiaroSama/MegaBasterd-CLI/releases?per_page=20" \
             --jq '[.[] | select(.draft == false and .prerelease == false and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))] | sort_by(.published_at) | last | .tag_name // ""')
-          if [ -z "$TAG" ]; then
+          if [ -z "$UPSTREAM_TAG" ]; then
             echo "No published upstream release found"
             echo "build=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
+          TAG=$(python3 -I scripts/apply_patches.py tag patches "$UPSTREAM_TAG")
           if [ "$EVENT_NAME" = "workflow_dispatch" ] || ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Building upstream release $TAG"
-            printf 'build=true\ntag=%s\nversion=%s\n' "$TAG" "${TAG#v}" >> "$GITHUB_OUTPUT"
+            echo "Building release $TAG from upstream $UPSTREAM_TAG"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            python3 -I scripts/apply_patches.py resolve patches "$UPSTREAM_TAG" --github-output "$GITHUB_OUTPUT"
           else
-            echo "Upstream release $TAG already published"
+            echo "Release $TAG (upstream $UPSTREAM_TAG) already published"
             echo "build=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -92,7 +100,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: KiaroSama/MegaBasterd-CLI
-          ref: refs/tags/${{ needs.check.outputs.tag }}
+          ref: refs/tags/${{ needs.check.outputs.upstream_tag }}
           path: upstream
           persist-credentials: false
 
@@ -100,6 +108,11 @@ jobs:
         run: |
           rustup toolchain install 1.99.1 --profile minimal --component rustfmt --component clippy --no-self-update
           rustup default 1.99.1
+
+      - name: Apply packaging patches
+        env:
+          UPSTREAM_TAG: ${{ needs.check.outputs.upstream_tag }}
+        run: python3 -I scripts/apply_patches.py apply patches "$UPSTREAM_TAG" upstream
 
       - name: Inject sigstore-shell provenance claim hooks
         run: python3 -I scripts/inject_provenance.py upstream
@@ -194,6 +207,7 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_TAG: ${{ needs.check.outputs.upstream_tag }}
           TAG: ${{ needs.check.outputs.tag }}
           VERSION: ${{ needs.check.outputs.version }}
         run: |
@@ -207,7 +221,7 @@ jobs:
           python3 -c '
           import os, pathlib
           text = pathlib.Path(".github/release-notes.md").read_text(encoding="utf-8")
-          for k, v in [("__TAG__", os.environ["TAG"]), ("__VERSION__", os.environ["VERSION"]), ("__REPO__", os.environ["GITHUB_REPOSITORY"])]:
+          for k, v in [("__UPSTREAM_TAG__", os.environ["UPSTREAM_TAG"]), ("__TAG__", os.environ["TAG"]), ("__VERSION__", os.environ["VERSION"]), ("__REPO__", os.environ["GITHUB_REPOSITORY"])]:
               text = text.replace(k, v)
           pathlib.Path(os.environ["RUNNER_TEMP"], "release-notes.md").write_text(text, encoding="utf-8")
           '

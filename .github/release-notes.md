@@ -1,4 +1,4 @@
-Automated Sigstore-provenanced build of [KiaroSama/MegaBasterd-CLI](https://github.com/KiaroSama/MegaBasterd-CLI/releases/tag/__TAG__) (`__TAG__`).
+Automated Sigstore-provenanced build of [KiaroSama/MegaBasterd-CLI](https://github.com/KiaroSama/MegaBasterd-CLI/releases/tag/__UPSTREAM_TAG__) (`__UPSTREAM_TAG__`, package release `__TAG__`).
 
 ## Install
 

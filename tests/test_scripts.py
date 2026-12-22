@@ -1,5 +1,6 @@
 import json
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -7,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts import check_provenance, inject_provenance
+from scripts import apply_patches, check_provenance, inject_provenance
 
 
 SAMPLE_BUILD_RS = '''fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -103,6 +104,49 @@ class ProvenanceScriptsTest(unittest.TestCase):
         auto = data["autoupdate"]["architecture"]["64bit"]
         self.assertTrue(auto["url"].endswith("megabasterd-cli-$version-x86_64-pc-windows-msvc.zip"))
         self.assertTrue(auto["hash"]["url"].endswith("/SHA256SUMS"))
+
+
+class ApplyPatchesTest(unittest.TestCase):
+    def test_resolve_version_handles_unpatched_and_patched_tags(self) -> None:
+        repo_patches = Path(__file__).resolve().parent.parent / "patches"
+        self.assertEqual(apply_patches.resolve_version(repo_patches, "v2.0.2"), ("v2.0.2.1", "2.0.2.1"))
+        self.assertEqual(apply_patches.resolve_version(repo_patches, "v2.9.9"), ("v2.9.9", "2.9.9"))
+
+    def test_resolve_version_rejects_missing_or_invalid_revision(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tag_dir = root / "v2.0.2"
+            tag_dir.mkdir()
+            (tag_dir / "0001-fix.patch").write_text("patch\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                apply_patches.resolve_version(root, "v2.0.2")
+            (tag_dir / "revision").write_text("0\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                apply_patches.resolve_version(root, "v2.0.2")
+
+    def test_apply_patches_modifies_checked_out_repo(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            patches = base / "patches" / "v2.0.2"
+            patches.mkdir(parents=True)
+            (patches / "revision").write_text("1\n", encoding="utf-8")
+            repo = base / "upstream"
+            repo.mkdir()
+            subprocess.run(["git", "init"], cwd=repo, check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, check=True)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+            target = repo / "hello.txt"
+            target.write_text("before\n", encoding="utf-8")
+            subprocess.run(["git", "add", "hello.txt"], cwd=repo, check=True)
+            subprocess.run(["git", "commit", "-m", "init"], cwd=repo, check=True, stdout=subprocess.DEVNULL)
+            target.write_text("after\n", encoding="utf-8")
+            diff = subprocess.run(["git", "diff"], cwd=repo, capture_output=True, text=True, check=True).stdout
+            target.write_text("before\n", encoding="utf-8")
+            (patches / "0001-update.patch").write_text(diff, encoding="utf-8")
+
+            applied = apply_patches.apply_patches(base / "patches", "v2.0.2", repo)
+            self.assertEqual([p.name for p in applied], ["0001-update.patch"])
+            self.assertEqual(target.read_text(encoding="utf-8"), "after\n")
 
 
 if __name__ == "__main__":

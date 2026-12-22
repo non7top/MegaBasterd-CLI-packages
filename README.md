@@ -30,7 +30,8 @@ get in the way of automated tool managers and Sigstore verification:
 ## Release pattern
 
 A scheduled workflow (plus manual `workflow_dispatch` with optional `tag` and
-`publish` inputs) mirrors upstream releases without modifying upstream code:
+`publish` inputs) mirrors upstream releases and applies any tag-scoped hotfix
+patches before compiling:
 
 1. **Track published releases, build from the Git tag.** The check job polls
    non-draft, non-prerelease releases on `KiaroSama/MegaBasterd-CLI` and
@@ -38,28 +39,37 @@ A scheduled workflow (plus manual `workflow_dispatch` with optional `tag` and
    field (on `v2.0.1`, upstream rewrote `main` after creating the release,
    leaving `target_commitish` pointing at an orphaned commit while the tag
    moved to `main`).
-2. **Compile from pinned source with `GITHUB_SHA` unset.** Upstream's
+2. **Tag-scoped packaging patches (`vX.Y.Z.R`).** When an upstream release has
+   patches under `patches/<upstream_tag>/` plus a `revision` file (e.g.
+   `patches/v2.0.2/0001-keep-sequence-on-hashcash-retry.patch`, fixing a bug
+   where `X-Hashcash` retries incremented `id=` and timed out login verification
+   against MEGA), `scripts/apply_patches.py` applies them cleanly to the
+   checked-out source and sets the package release tag to `vX.Y.Z.R` so
+   patched builds sort after `vX.Y.Z` in `mise` and Scoop and later upstream
+   releases remain unaffected.
+3. **Compile from pinned source with `GITHUB_SHA` unset.** Upstream's
    `build.rs` errors if `GITHUB_SHA` differs from the checked-out commit. In
    this repo's workflow, `GITHUB_SHA` points to the packaging repo, so the build
    step unsets `GITHUB_SHA` and lets `build.rs` embed `MBCLI_SOURCE_COMMIT`
    from the upstream tag checkout. Linux builds run on `jammy/22.04` for
    broader glibc compatibility; Windows builds run natively on `windows-2025`.
    Both use Rust `1.99.1` and `cargo build --locked --release --bins -p megabasterd-cli`.
-3. **Embed `sigstore-shell` claims in both Linux and Windows binaries.** Before
+4. **Embed `sigstore-shell` claims in both Linux and Windows binaries.** Before
    compiling, `scripts/inject_provenance.py` patches `build.rs` and the three
    entrypoint files (`mb`, `mbcli`, `megabasterd-cli`) to embed
    `ProvenanceRepo = non7top/MegaBasterd-CLI-packages` when `PROVENANCE_REPO` is
    set:
    - Linux ELF: an `SHT_NOTE` section named `.note.provenance`.
    - Windows PE: `ProvenanceRepo` and `CompanyName` in `VS_VERSIONINFO`.
-4. **Package for `mise` and GPL-3.0 compliance.** Each platform gets one flat
+5. **Package for `mise` and GPL-3.0 compliance.** Each platform gets one flat
    archive (`megabasterd-cli-<ver>-x86_64-unknown-linux-gnu.tar.gz` or
    `megabasterd-cli-<ver>-x86_64-pc-windows-msvc.zip`) containing `mb`, `mbcli`,
    `megabasterd-cli`, `LICENSE`, `ATTRIBUTION.md`, `README.md`, and collected
    `third-party/` dependency notices. `megabasterd-cli-<ver>-source.zip`
-   packages the exact compiled source tree (upstream tag source plus the
-   provenance build patch) as Corresponding Source under GPL-3.0.
-5. **Attest binaries and archives, cosign-sign shipped files.** The release job
+   packages the exact compiled source tree (upstream tag source plus any
+   applied packaging patches and the provenance build patch) as Corresponding
+   Source under GPL-3.0.
+6. **Attest binaries and archives, cosign-sign shipped files.** The release job
    generates `SHA256SUMS` over the shipped archives, runs
    `actions/attest-build-provenance` on both the shipped archives/`SHA256SUMS`
    (for `mise`) and the individual extracted binaries (so
