@@ -68,6 +68,18 @@ A scheduled workflow (plus manual `workflow_dispatch` with optional `tag` and
    and `SHA256SUMS` keyless with `cosign sign-blob`, and creates or updates the
    `vX.Y.Z` GitHub Release.
 
+## Install with Scoop (Windows)
+
+```sh
+scoop bucket add megabasterd-cli https://github.com/non7top/MegaBasterd-CLI-packages
+scoop install megabasterd-cli/megabasterd-cli
+```
+
+The manifest sets `MEGABASTERD_PROJECT_ROOT` to Scoop's `persist\megabasterd-cli`
+directory directly (rather than using NTFS junction `persist` links, which
+`MegaBasterd-CLI`'s Windows file checks reject as reparse points) so config,
+accounts, logs, and default output stay intact across `scoop update`.
+
 ## Install with mise
 
 ```sh
