@@ -1,0 +1,32 @@
+name: megabasterd-cli-packages
+
+x-labels: &labels
+  local.repo: non7top/MegaBasterd-CLI-packages
+  local.purpose: MegaBasterd-CLI local build and test runner
+
+services:
+  dev:
+    build: .
+    image: megabasterd-cli-packages-dev
+    labels:
+      <<: *labels
+      local.lifecycle: disposable
+    user: "${DOCKER_UID}:${DOCKER_GID}"
+    volumes:
+      - .:/app
+      - cargo-cache:/cargo
+      - target-cache:/cargo-target
+
+volumes:
+  cargo-cache:
+    name: megabasterd-cli-packages_cargo-cache
+    labels:
+      local.repo: non7top/MegaBasterd-CLI-packages
+      local.purpose: Cargo registry and crate cache
+      local.lifecycle: cache
+  target-cache:
+    name: megabasterd-cli-packages_target-cache
+    labels:
+      local.repo: non7top/MegaBasterd-CLI-packages
+      local.purpose: Rust build target cache
+      local.lifecycle: cache
