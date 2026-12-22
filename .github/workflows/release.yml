@@ -48,9 +48,7 @@ jobs:
               echo "::error::No published non-prerelease upstream release for $INPUT_TAG"
               exit 1
             fi
-            echo "build=true" >> "$GITHUB_OUTPUT"
-            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-            echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+            printf 'build=true\ntag=%s\nversion=%s\n' "$TAG" "${TAG#v}" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -64,9 +62,7 @@ jobs:
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ] || ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Building upstream release $TAG"
-            echo "build=true" >> "$GITHUB_OUTPUT"
-            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-            echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+            printf 'build=true\ntag=%s\nversion=%s\n' "$TAG" "${TAG#v}" >> "$GITHUB_OUTPUT"
           else
             echo "Upstream release $TAG already published"
             echo "build=false" >> "$GITHUB_OUTPUT"
