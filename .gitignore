@@ -1,0 +1,10 @@
+dist/
+out/
+work/
+target/
+upstream/
+.ci-work/
+*.log
+.DS_Store
+__pycache__/
+*.pyc
