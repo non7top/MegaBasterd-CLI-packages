@@ -152,6 +152,7 @@ class ApplyPatchesTest(unittest.TestCase):
         repo_root = Path(__file__).resolve().parent.parent
         attrs = (repo_root / ".gitattributes").read_text(encoding="utf-8")
         self.assertIn("*.patch text eol=lf", attrs)
+        self.assertNotIn("* text=auto eol=lf", attrs)
         for patch in (repo_root / "patches").rglob("*.patch"):
             self.assertNotIn(b"\r\n", patch.read_bytes(), f"{patch} must use LF line endings")
 
