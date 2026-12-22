@@ -1,0 +1,104 @@
+name: scoop-bucket
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'bucket/**'
+      - '.github/workflows/scoop-bucket.yml'
+      - 'scripts/scoop-smoke.ps1'
+  pull_request:
+    branches: [master]
+    paths:
+      - 'bucket/**'
+      - '.github/workflows/scoop-bucket.yml'
+      - 'scripts/scoop-smoke.ps1'
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+  schedule:
+    - cron: '20 */4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      has_release: ${{ steps.compare.outputs.has_release }}
+      stale: ${{ steps.compare.outputs.stale }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null); then
+            latest=""
+          fi
+          if [ -z "$latest" ]; then
+            echo "No releases published yet"
+            printf 'has_release=false\nstale=false\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          current=$(jq -r .version bucket/megabasterd-cli.json)
+          echo "latest release $latest, manifest $current"
+          if [ "v$current" = "$latest" ]; then
+            printf 'has_release=true\nstale=false\n' >> "$GITHUB_OUTPUT"
+          else
+            printf 'has_release=true\nstale=true\n' >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    needs: check
+    if: github.event_name != 'schedule' && github.event_name != 'workflow_run' && needs.check.outputs.has_release == 'true'
+    uses: non7top/sigstore-shell/.github/workflows/scoop.yml@32e6091ceca600db4cf13b2e48c8665d455aea68 # master
+    permissions:
+      contents: write
+      pull-requests: write
+    with:
+      smoke-script: scripts/scoop-smoke.ps1
+
+  autoupdate:
+    needs: check
+    if: >-
+      needs.check.outputs.stale == 'true' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run')
+    uses: non7top/sigstore-shell/.github/workflows/scoop.yml@32e6091ceca600db4cf13b2e48c8665d455aea68 # master
+    permissions:
+      contents: write
+      pull-requests: write
+    with:
+      test: false
+      autoupdate: true
+
+  verify-update:
+    needs: autoupdate
+    if: needs.autoupdate.outputs.updated == 'true'
+    uses: non7top/sigstore-shell/.github/workflows/scoop.yml@32e6091ceca600db4cf13b2e48c8665d455aea68 # master
+    permissions:
+      contents: write
+      pull-requests: write
+    with:
+      ref: ${{ needs.autoupdate.outputs.sha }}
+      smoke-script: scripts/scoop-smoke.ps1
+
+  merge-update:
+    needs: [autoupdate, verify-update]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge the update PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ needs.autoupdate.outputs.branch }}
+          SHA: ${{ needs.autoupdate.outputs.sha }}
+        run: gh pr merge "$BRANCH" --merge --delete-branch --match-head-commit "$SHA"

@@ -1,12 +1,21 @@
 Automated Sigstore-provenanced build of [KiaroSama/MegaBasterd-CLI](https://github.com/KiaroSama/MegaBasterd-CLI/releases/tag/__TAG__) (`__TAG__`).
 
-## Install with mise
+## Install
+
+With [mise](https://mise.jdx.dev):
 
 ```sh
 mise use github:__REPO__@__VERSION__
 ```
 
 Set `MEGABASTERD_USER_DIR` (for example `$HOME/.local/share/megabasterd-cli`) so `mise` version upgrades keep your configuration, accounts, and logs.
+
+With [Scoop](https://scoop.sh) on Windows:
+
+```sh
+scoop bucket add megabasterd-cli https://github.com/__REPO__
+scoop install megabasterd-cli/megabasterd-cli
+```
 
 ## Verify
 

@@ -1,0 +1,35 @@
+{
+    "version": "0.0.0",
+    "description": "Native Rust CLI for MEGA.nz downloads, uploads, streaming, queues, proxies and account tools.",
+    "homepage": "https://github.com/non7top/MegaBasterd-CLI-packages",
+    "license": "GPL-3.0-or-later",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/non7top/MegaBasterd-CLI-packages/releases/download/v0.0.0/megabasterd-cli-0.0.0-x86_64-pc-windows-msvc.zip",
+            "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+    },
+    "bin": [
+        "mb.exe",
+        "mbcli.exe",
+        "megabasterd-cli.exe"
+    ],
+    "env_set": {
+        "MEGABASTERD_PROJECT_ROOT": "$persist_dir"
+    },
+    "post_install": [
+        "New-Item -ItemType Directory -Path \"$persist_dir\" -Force | Out-Null"
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/non7top/MegaBasterd-CLI-packages/releases/download/v$version/megabasterd-cli-$version-x86_64-pc-windows-msvc.zip",
+                "hash": {
+                    "url": "https://github.com/non7top/MegaBasterd-CLI-packages/releases/download/v$version/SHA256SUMS",
+                    "regex": "$sha256\\s+megabasterd-cli-$version-x86_64-pc-windows-msvc\\.zip"
+                }
+            }
+        }
+    }
+}
