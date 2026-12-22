@@ -33,9 +33,9 @@
     "names": [
       "megabasterd",
       "mise",
-      "sigstore",
+      "packages",
       "provenance",
-      "packages"
+      "sigstore"
     ]
   },
   "x-comment-rulesets": "Changes to the default branch need a PR (no approvals required); no deletion or force-push. https://docs.github.com/en/rest/repos/rules#update-a-repository-ruleset",
