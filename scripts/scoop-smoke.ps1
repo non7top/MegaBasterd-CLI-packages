@@ -14,13 +14,14 @@ if (-not (Test-Path -LiteralPath $persistDir -PathType Container)) {
     throw "Persist directory was not created at $persistDir"
 }
 
+$expectedBinaryVersion = $manifest.version -replace '^(\d+\.\d+\.\d+)\.\d+$', '$1'
 $env:MEGABASTERD_PROJECT_ROOT = $persistDir
 foreach ($cmd in @('mb', 'mbcli', 'megabasterd-cli')) {
     $line = (& $cmd --version | Out-String).Trim()
     if ($LASTEXITCODE -ne 0) { throw "$cmd --version exited with $LASTEXITCODE" }
     Write-Host $line
-    if ($line -ne "mb $($manifest.version)") {
-        throw "Expected 'mb $($manifest.version)', got '$line'"
+    if ($line -ne "mb $expectedBinaryVersion") {
+        throw "Expected 'mb $expectedBinaryVersion', got '$line'"
     }
 }
 
