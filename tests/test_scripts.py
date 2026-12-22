@@ -1,3 +1,4 @@
+import json
 import struct
 import sys
 import tempfile
@@ -90,6 +91,18 @@ class ProvenanceScriptsTest(unittest.TestCase):
                 "non7top/a",
                 "mb",
             )
+
+    def test_scoop_manifest_matches_release_layout(self) -> None:
+        manifest_path = Path(__file__).resolve().parent.parent / "bucket" / "megabasterd-cli.json"
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual(data["bin"], ["mb.exe", "mbcli.exe", "megabasterd-cli.exe"])
+        self.assertNotIn("persist", data)
+        self.assertEqual(data["env_set"], {"MEGABASTERD_PROJECT_ROOT": "$persist_dir"})
+        self.assertEqual(list(data["architecture"].keys()), ["64bit"])
+        self.assertEqual(data["checkver"], "github")
+        auto = data["autoupdate"]["architecture"]["64bit"]
+        self.assertTrue(auto["url"].endswith("megabasterd-cli-$version-x86_64-pc-windows-msvc.zip"))
+        self.assertTrue(auto["hash"]["url"].endswith("/SHA256SUMS"))
 
 
 if __name__ == "__main__":
