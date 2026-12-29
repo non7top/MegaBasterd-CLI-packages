@@ -57,7 +57,7 @@ jobs:
   test:
     needs: check
     if: github.event_name != 'schedule' && github.event_name != 'workflow_run' && needs.check.outputs.has_release == 'true'
-    uses: non7top/sigstore-shell/.github/workflows/scoop.yml@32e6091ceca600db4cf13b2e48c8665d455aea68 # master
+    uses: non7top/sigstore-shell/.github/workflows/scoop.yml@3882b501841e777d80a43751170bfcb5e64aa2ee # master
     permissions:
       contents: write
       pull-requests: write
@@ -69,7 +69,7 @@ jobs:
     if: >-
       needs.check.outputs.stale == 'true' &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run')
-    uses: non7top/sigstore-shell/.github/workflows/scoop.yml@32e6091ceca600db4cf13b2e48c8665d455aea68 # master
+    uses: non7top/sigstore-shell/.github/workflows/scoop.yml@3882b501841e777d80a43751170bfcb5e64aa2ee # master
     permissions:
       contents: write
       pull-requests: write
@@ -80,7 +80,7 @@ jobs:
   verify-update:
     needs: autoupdate
     if: needs.autoupdate.outputs.updated == 'true'
-    uses: non7top/sigstore-shell/.github/workflows/scoop.yml@32e6091ceca600db4cf13b2e48c8665d455aea68 # master
+    uses: non7top/sigstore-shell/.github/workflows/scoop.yml@3882b501841e777d80a43751170bfcb5e64aa2ee # master
     permissions:
       contents: write
       pull-requests: write
