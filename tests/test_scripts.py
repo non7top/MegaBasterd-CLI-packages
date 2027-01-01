@@ -2,13 +2,16 @@ import json
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts import apply_patches, check_provenance, inject_provenance
+from scripts import apply_patches, check_provenance, inject_provenance, package_release
 
 
 SAMPLE_BUILD_RS = '''fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -104,6 +107,40 @@ class ProvenanceScriptsTest(unittest.TestCase):
         auto = data["autoupdate"]["architecture"]["64bit"]
         self.assertTrue(auto["url"].endswith("megabasterd-cli-$version-x86_64-pc-windows-msvc.zip"))
         self.assertTrue(auto["hash"]["url"].endswith("/SHA256SUMS"))
+
+
+class PackageReleaseTest(unittest.TestCase):
+    def test_archive_layout_per_platform(self) -> None:
+        for target, suffix, prefix in (
+            ("x86_64-unknown-linux-gnu", "", "bin/"),
+            ("x86_64-pc-windows-msvc", ".exe", ""),
+        ):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as tmp:
+                upstream = Path(tmp) / "upstream"
+                bin_dir = upstream / "target" / "release"
+                bin_dir.mkdir(parents=True)
+                names = [f"{name}{suffix}" for name in package_release.BIN_NAMES]
+                for name in names:
+                    (bin_dir / name).write_bytes(b"binary")
+                for doc in ("LICENSE", "ATTRIBUTION.md", "README.md"):
+                    (upstream / doc).write_text(doc, encoding="utf-8")
+                out = Path(tmp) / "out"
+                argv = ["package_release.py", str(upstream), "1.0.0", target, str(out)]
+                with mock.patch.object(sys, "argv", argv), mock.patch.object(
+                    package_release, "collect_third_party_notices"
+                ):
+                    package_release.main()
+                archive = next((out / "assets").iterdir())
+                if suffix:
+                    with zipfile.ZipFile(archive) as handle:
+                        members = handle.namelist()
+                else:
+                    with tarfile.open(archive) as handle:
+                        members = handle.getnames()
+                        for name in names:
+                            self.assertEqual(handle.getmember(prefix + name).mode, 0o755)
+                for name in names:
+                    self.assertIn(prefix + name, members)
 
 
 class ApplyPatchesTest(unittest.TestCase):
