@@ -61,11 +61,12 @@ patches before compiling:
    set:
    - Linux ELF: an `SHT_NOTE` section named `.note.provenance`.
    - Windows PE: `ProvenanceRepo` and `CompanyName` in `VS_VERSIONINFO`.
-5. **Package for `mise` and GPL-3.0 compliance.** Each platform gets one flat
+5. **Package for `mise` and GPL-3.0 compliance.** Each platform gets one
    archive (`megabasterd-cli-<ver>-x86_64-unknown-linux-gnu.tar.gz` or
    `megabasterd-cli-<ver>-x86_64-pc-windows-msvc.zip`) containing `mb`, `mbcli`,
    `megabasterd-cli`, `LICENSE`, `ATTRIBUTION.md`, `README.md`, and collected
-   `third-party/` dependency notices. `megabasterd-cli-<ver>-source.zip`
+   `third-party/` dependency notices. The Linux archive holds the binaries in
+   `bin/` so that `mise` puts only them on `PATH`; the Windows zip is flat. `megabasterd-cli-<ver>-source.zip`
    packages the exact compiled source tree (upstream tag source plus any
    applied packaging patches and the provenance build patch) as Corresponding
    Source under GPL-3.0.

@@ -183,15 +183,19 @@ def main() -> int:
     raw_bin_out = args.out_dir / "binaries" / args.target
     raw_bin_out.mkdir(parents=True, exist_ok=True)
 
+    # mise puts only bin/ on PATH when it exists. The zip stays flat for the Scoop manifest.
+    exe_dir = stage if is_windows else stage / "bin"
+    exe_dir.mkdir(exist_ok=True)
+
     exe_names = set()
     for name in BIN_NAMES:
         filename = f"{name}{suffix}"
         src = bin_dir / filename
         if not src.is_file():
             raise FileNotFoundError(f"Built binary missing: {src}")
-        shutil.copy2(src, stage / filename)
+        shutil.copy2(src, exe_dir / filename)
         shutil.copy2(src, raw_bin_out / filename)
-        exe_names.add(filename)
+        exe_names.add((exe_dir / filename).relative_to(stage).as_posix())
 
     for doc in ("LICENSE", "ATTRIBUTION.md", "README.md"):
         shutil.copy2(args.upstream / doc, stage / doc)
